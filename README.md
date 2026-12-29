@@ -1,7 +1,6 @@
 # Temporary Root (Staroot) CVE-2026-99235-vivo-5.15.197
 
 - Research Date: 2026-12-16
-- License: MPL-2.0 (APK assets include GPL-2.0 KernelSU and third-party patch modules; see `NOTICE`)
 - Positioning: Full port of CVE-2026-99235
 
 > For research documentation only. This repository is a local privilege escalation implementation with a real kernel write primitive; running it modifies kernel credentials, temporarily sets SELinux to permissive, and loads kernel modules. Wrong offsets will cause a panic/reboot.
