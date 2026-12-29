@@ -1,4 +1,4 @@
-# MallKeyyy/Temporary Root (Staroot) CVE-2026-99235-vivo-5.15.197-g00fefc828120-dirty
+# Temporary Root (Staroot) CVE-2026-99235-vivo-5.15.197
 
 - Research Date: 2026-12-16
 - License: MPL-2.0 (APK assets include GPL-2.0 KernelSU and third-party patch modules; see `NOTICE`)
