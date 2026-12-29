@@ -15,22 +15,27 @@ This repository is a deep, single-device adaptation of the public 99235 harness 
 4. **Ships a usable frontend APK**: runs the bundled `ek99235-spin` and 3 `.ko` modules via Shizuku as `shell` (uid 2000), supporting 7-step progress/timing, logging, kernel profiles, and `boot.img` import.
 5. **Author-reported real-device benchmarks**: full chain starting from `shell` after reboot (6 UAF writes) completes in as fast as **6.33 s** (load 6.79) and 8.92 s (load 3.38); `rbench` 30/30, 40/40, 15/15; QEMU 8-core + noise 20/20.
 
-## 2. Target Device Facts (Measured on This Device, Unprivileged Context)
+## 2. Target Device Facts (Measured on This Device)
+
+*Root-context measurements collected 2026-12-29 as `uid=0(root)` through KernelSU (`u:r:ksu:s0`). The unprivileged app context (`uid=10366(u0_a366)`, `u:r:untrusted_app_27:s0`) still gets permission denied on tracefs, kallsyms, BTF, and `/proc/config.gz`.*
 
 | Item | Value |
 |---|---|
-| Device | vivo V2361A (iQOO Z9, `PD2361`, SoC QTI `SM7550` / platform `crow`, `qcom`) |
-| OS | Android 16 / sdk 36 / `aarch64` (`arm64`), OriginOS 6 (`PD2361_A_16.2.12.7.W10`, security patch `2026-09-01`, `user/release-keys`), verified boot `green`, active slot **`_b`** |
-| Kernel | `5.15.197-g00fefc828120-dirty` (`#1 SMP PREEMPT Wed Nov 18 09:40:04 UTC 2026`; `/proc/version` permission denied) |
-| SELinux | Unknown from unprivileged app context (`getenforce` and `/sys/fs/selinux/enforce` permission denied; `/proc/sys/kernel/panic_on_warn` and `panic_on_oops` permission denied) |
-| CFI | Unknown from unprivileged app context (`/proc/config.gz` permission denied) |
-| tracefs | Unknown from unprivileged app context (`/sys/kernel/tracing/*` permission denied under `uid=10366` / `untrusted_app_27`) |
-| Symbol visibility | Denied under `untrusted_app_27` (`/proc/kallsyms`, `/sys/kernel/btf/vmlinux`, and `/proc/sys/kernel/kptr_restrict` permission denied) |
-| RCU | Unknown from unprivileged app context (`/proc/cmdline` permission denied) |
-| Vendor protections | Unknown from unprivileged app context (`/proc/modules` and `/proc/sys/kernel/kptr_restrict` permission denied) |
-| Other | Online/possible CPUs `0–7`; usable CPU set in this app context `0–5` (affinity mask `0x3f`, `nproc=6`); `max_dgram_qlen` and `init_on_free` unreadable without higher privilege |
-
-*Note: Fields marked "permission denied" could not be read from the current unprivileged app context (`uid=10366(u0_a366)`, `u:r:untrusted_app_27:s0`). Do not assume the V2338A values apply to this V2361A build (`5.15.197-g00fefc828120-dirty`).*
+| Device | vivo V2361A (iQOO Z9, `PD2361`, hardware `PD2361MA`, SoC QTI `SM7550` / platform `crow`, `qcom`; region CN-ZH) |
+| OS | Android 16 / sdk 36 / `aarch64` with `armeabi-v7a` compat; OriginOS 6 (`PD2361_A_16.2.12.7.W10`, build `BP2A.250605.031.A3` / `compiler261118190012`, security patch `2026-09-01`, vendor patch `2026-09-05`, `user/release-keys`); fingerprint `vivo/PD2361/PD2361:16/BP2A.250605.031.A3/compiler261118190012:user/release-keys` |
+| Boot / AVB | Bootloader locked, verified boot `green`, verity `enforcing`, AVB 1.2; A/B updates with dynamic partitions; active slot **`_b`**; FBE-encrypted f2fs `/data`; page size `4096` (16K-page mode disabled) |
+| Kernel | `5.15.197-g00fefc828120-dirty` (`#1 SMP PREEMPT Wed Nov 18 09:40:04 UTC 2026`), built with `Android clang 14.0.7 (r450784e)` / LLD 14.0.7 |
+| CPU | 8 cores (online/possible `0–7`), ARMv8: 4× `0xD46` @1.80 GHz + 3× `0xD4D` @2.40 GHz + 1× `0xD4D` @2.63 GHz; features include PAC, BTI, i8mm, BF16; usable CPU set in this app/shell context `0–5` (affinity mask `0x3f`, `nproc=6`) |
+| Memory / storage | 7,440,592 kB RAM (~7.1 GiB), 8,388,604 kB zram swap (`/dev/block/zram0`); 224 GiB `/data`, ~130 GiB free |
+| SELinux | **Enforcing**, policy version 33; root context `u:r:ksu:s0`; app context `u:r:untrusted_app_27:s0`; `CONFIG_SECURITY_SELINUX=y`, `SECURITY_SELINUX_DEVELOP=y` |
+| CFI / kernel hardening | `CONFIG_CFI_CLANG=y` + `CFI_CLANG_SHADOW=y` (kCFI; `CFI_PERMISSIVE` not set), `LTO_CLANG_FULL=y`, `ARM64_BTI_KERNEL=y`, `ARM64_PTR_AUTH_KERNEL=y`, `SHADOW_CALL_STACK=y`, `HARDENED_USERCOPY=y`, `STRICT_KERNEL_RWX=y`, `STRICT_MODULE_RWX=y`; SLUB with `SLAB_FREELIST_HARDENED=y`, `SLAB_FREELIST_RANDOM=y`, `SLUB_MIRROR_ON=y`; `CONFIG_KASAN=y` (`KASAN_HW_TAGS`) but cmdline sets `kasan=off`; cmdline also `page_poison=on` |
+| tracefs | Mounted at `/sys/kernel/tracing` (`tracefs rw,seclabel,relatime,gid=3012`), 154 event groups / 1,783 events; root-readable/writable (`u:r:ksu:s0`), denied under `untrusted_app_27` |
+| Symbol visibility | `/proc/kallsyms` has 602,301 symbols; names readable, but all addresses are `0` due to `kernel.kptr_restrict=2` even as root; `/sys/kernel/btf/vmlinux` readable (5,973,579 B); `/proc/config.gz` readable (48,147 B); `kernel.dmesg_restrict=0`, `kernel.perf_event_paranoid=-1`, `kernel.unprivileged_bpf_disabled=0` |
+| RCU | `rcu_nocbs=0-7`, `rcupdate.rcu_expedited=1`, `CONFIG_RCU_NOCB_CPU=y`, `PREEMPT_RCU=y`; `panic_on_rcu_stall=0` (sysctl, though cmdline carries `kernel.panic_on_rcu_stall=1`), `panic_on_oops=1`, `panic_on_warn=0` |
+| Vendor protections | `vr` module loaded: version `0.01`, 45,056 B, `[permanent]`, refcnt 0, srcversion `7CEA601A6A68046FFA95367`; `vivo_bsp_security`, `kmem_hooks`, `mem_hooks`, `vivo_tshell` also loaded; no `hooks_defend` module/symbol visible in `/proc/modules` or `/proc/kallsyms`; `CONFIG_MODULE_SIG=y` (`MODULE_SIG_FORCE` not set) |
+| KASLR | `CONFIG_RANDOMIZE_BASE=y`, `CONFIG_KALLSYMS_ALL=y`, `CONFIG_KALLSYMS_BASE_RELATIVE=y`; KASLR re-randomises every boot (profile must stay bound to the current `boot_id`) |
+| Other | `net.unix.max_dgram_qlen=2400`; `init_on_alloc=1` (`INIT_ON_ALLOC_DEFAULT_ON=y`), `init_on_free=0` (`INIT_ON_FREE_DEFAULT_ON` not set, no cmdline override); `vm.overcommit_memory=1`; boot ID at measurement `6722595c-0193-41f2-9976-439cbfeb4f28`; uptime ~2.2 days |
+| Current root state | KernelSU active (`kernelsu` module loaded: 565,248 B, 5 refs, `OE`); `u:r:ksu:s0` root shell; SELinux Enforcing |
 
 ## 3. Exploit Chain: From UAF to 8-Byte Write
 
@@ -153,29 +158,4 @@ Engine modes: `mkprofile auto`, `profile`, `probe`, `walkdbg`, `selftest`, `chai
 4. **Resident fake-cred child processes**: `sprayers_park()` leaves ~41 child processes holding the payload (~40 MB). If a user or script kills them, the next scheduling event may Oops. The docs explicitly warn not to kill them; a reboot clears them.
 5. **Persistent runtime side effects**: `ok_to_free_tracepoints=0`, the SELinux permissive window, zeroing `kprobe_table`/`module_notify_list`, and loading unsigned patch modules all alter running kernel state. The repo states it does not modify partitions and does not provide persistent root.
 6. **Documentation/asset inconsistencies (noteworthy)**:
-   - The README claim "does not include the three `.ko` files" contradicts `app/assets/` actually containing `kernelsu-332.ko`, `vrpatch.ko`, and `hdpatch-5.15.ko`; `NOTICE` also notes these are distributed with the APK (GPL-2.0 KernelSU redistribution requires compliance attention).
-   - `NOTICE` records the `ek99235-spin` sha256 prefix as `b97eb104…`, whereas the actual asset is `7316afaf…`; `BUILD_TAG` in `src/ek99235.c` is still `2026-12-14T13:08-v9-fullhtd`, while README/CHANGELOG are already at v1.16.
-   - `vrpatch.ko`/`hdpatch-5.15.ko` have no source code (the repo states "local guard neutralization, source not in this repository"), and `kernelsu-332.ko` is an external GKI build; auditability covers only `ek99235.c`.
-   - `app/build.sh` hardcodes `--version-code 1 --version-name 1.0`, inconsistent with `AndroidManifest.xml`'s `17`/`1.16` (rebuilding may output version 1.0), and depends on local Shizuku AAR and `android.jar` paths.
-7. **Runtime prerequisites**: Shizuku must run as shell (uid 2000). Running the engine as root causes `sprayers_start` to skip launching child processes due to `getuid()==0`, so reclaim may fail. `su` compatibility is affected by SELinux domains and KernelSU's `allow_shell` state; the docs record unresolved issues such as `cached_su_sid=0`.
-
-## 8. Reference Value for the Current `cve-2026-99235` Workspace
-
-- **If targeting the same device/kernel** (vivo V2361A / iQOO Z9, `5.15.197-g00fefc828120-dirty`, `boot_b`): this repo already provides the complete engine, APK, and real-device evidence, and can serve directly as the primary reference — provided the probabilistic reclaim and vendor-guard neutralization side effects above are accepted and `.ko` modules are sourced legitimately.
-- **If targeting a different kernel**: its methodology can be reused:
-  1. Build an exact profile from BTF and `boot.img` kallsyms (`bootsym` + `btf_offsets.py`);
-  2. Keep the mandatory `arm(ok_to_free=0)` step and the self-referential fake `event_trigger_data` stabilization;
-  3. Replace fixed waits/sprays with `pfast` resident hist polling + per-CPU hold-and-capture, especially when dealing with `rcu_nocbs`;
-  4. When handling vendor guards, separate "credential-shape-only changes (uid=`0xE0005`, caps mask)" from "module-level neutralization (`vrpatch`/`hdpatch`)", and prepare post-permissive kprobe fast reads;
-  5. Adopt its Shizuku frontend and `boot.img` import experience, which closely matches the existing Timer app form factor in `cve-2026-98260`.
-
-## 9. Key File Index (Within Local Clone)
-
-- `README.md`: latest status, device facts, exploit chain, reclaim mechanism, run commands
-- `docs/HANDOFF.md`: full handoff notes (including failure-mode table, real-device rootless chain logs, fake cred dangling root cause)
-- `docs/PORT-5.15.197.md`: offset tables, real-device success logs, `vr.ko` rules, timing optimizations
-- `docs/CHANGELOG.md`: v1.9 → v1.16 changes and timing data
-- `src/ek99235.c`: `131-217` offsets/constants, `903-998` profile/preflight, `999-1140` KASLR slide, `1358-1456` kfast, `1458-1567` pfast, `1691-1795` htd_complete, `1797-1920` build_payload, `2260-2890` do_prep, `2928-2978` do_fire, `3299-3360` gate_clear, `3399-3472` try_module, `4840-5109` mode_ksu
-- `app/java/com/wmdhs/juzi/MainActivity.java`: `1060-1145` asset push and startup script
-- `evidence/ksu-spin6.log`: real-device `ksu: creds uid=0` / `ksu: done uid=0 enforce=1`
-- `vm/run.sh`: QEMU 8-core + `nokaslr` + `cgroup.memory=nokmem` reproduction entry point
+   - The README claim "does not include the three `.ko` files" contradicts `app/assets/` actually containing `kernelsu-332.ko`, `vr
